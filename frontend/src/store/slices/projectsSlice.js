@@ -36,7 +36,13 @@ import { projectsApi } from '../../api/projectsApi'
 
 // ── Initial State ─────────────────────────────────────────────────────────────
 const initialState = {
-  items:   [],     // all Project objects fetched from the backend
+  items:   [],     // Project objects for the current page
+  pagination: {    // mirrors Spring's Page response fields
+    page:          0,
+    size:          6,
+    totalElements: 0,
+    totalPages:    0,
+  },
   members: [],     // ProjectMember objects for the currently-viewed project
   loading: false,
   error:   null,
@@ -46,10 +52,10 @@ const initialState = {
 // Each thunk = one API operation.
 // dispatch(fetchProjects()) → pending → API call → fulfilled/rejected
 
-/** GET /api/projects — load the user's project list */
+/** GET /api/projects?page=&size= — load one page of the user's project list */
 export const fetchProjects = createAsyncThunk(
   'projects/fetch',
-  async () => projectsApi.list()
+  async ({ page = 0, size = 6 } = {}) => projectsApi.list(page, size)
 )
 
 /** POST /api/projects — create a new project */
@@ -130,17 +136,25 @@ const projectsSlice = createSlice({
     builder
 
       // ── fetchProjects ───────────────────────────────────────────────────────
+      // action.payload is a Spring Page object:
+      // { content, number, size, totalElements, totalPages, ... }
       .addCase(fetchProjects.pending,   (state)         => { state.loading = true;  state.error = null })
       .addCase(fetchProjects.rejected,  (state, action) => { state.loading = false; state.error = action.error.message || 'Failed to load projects' })
       .addCase(fetchProjects.fulfilled, (state, action) => {
-        state.loading = false
-        state.items   = action.payload   // replace entire list with fresh server data
+        state.loading          = false
+        state.items            = action.payload.content
+        state.pagination.page          = action.payload.number
+        state.pagination.size          = action.payload.size
+        state.pagination.totalElements = action.payload.totalElements
+        state.pagination.totalPages    = action.payload.totalPages
       })
 
       // ── createProject ───────────────────────────────────────────────────────
-      // unshift() adds the new project to the TOP of the list (most recent first)
+      // Increment totalElements so the pagination count stays accurate.
+      // The items list will be refreshed on the next fetchProjects call.
       .addCase(createProject.fulfilled, (state, action) => {
         state.items.unshift(action.payload)
+        state.pagination.totalElements += 1
       })
 
       // ── updateProject ───────────────────────────────────────────────────────
@@ -154,6 +168,7 @@ const projectsSlice = createSlice({
       // action.payload = the id we returned from the thunk
       .addCase(deleteProject.fulfilled, (state, action) => {
         state.items = state.items.filter((p) => p.id !== action.payload)
+        state.pagination.totalElements = Math.max(0, state.pagination.totalElements - 1)
       })
 
       // ── fetchMembers / addMember ────────────────────────────────────────────

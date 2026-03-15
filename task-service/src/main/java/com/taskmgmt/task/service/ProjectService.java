@@ -9,6 +9,8 @@ import com.taskmgmt.task.entity.Project;
 import com.taskmgmt.task.entity.ProjectMember;
 import com.taskmgmt.task.repository.ProjectMemberRepository;
 import com.taskmgmt.task.repository.ProjectRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,15 +27,18 @@ public class ProjectService {
         this.projectMemberRepository = projectMemberRepository;
     }
 
-    /** Lists all projects the current user is a member of (any role). */
+    /**
+     * Lists projects the current user is a member of, paginated.
+     * We first fetch the user's project IDs from project_members, then
+     * query projects by those IDs using a paginated repository method.
+     */
     @Transactional(readOnly = true)
-    public List<ProjectDto> listByUser(Long userId) {
+    public Page<ProjectDto> listByUser(Long userId, int page, int size) {
         List<Long> projectIds = projectMemberRepository.findByUserId(userId)
                 .stream().map(ProjectMember::getProjectId).toList();
-        if (projectIds.isEmpty()) return List.of();
-        return projectRepository.findAllById(projectIds).stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .map(this::toDto).toList();
+        if (projectIds.isEmpty()) return Page.empty();
+        return projectRepository.findByIdInOrderByCreatedAtDesc(projectIds, PageRequest.of(page, size))
+                .map(this::toDto);
     }
 
     @Transactional(readOnly = true)

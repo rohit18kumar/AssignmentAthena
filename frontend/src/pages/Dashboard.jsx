@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Row, Col, Card, Button, Modal, Form, Input, Typography,
   Empty, Spin, Dropdown, Popconfirm, Tag, Space, message,
-  Avatar, Divider,
+  Avatar, Divider, Pagination,
 } from 'antd'
 import {
   PlusOutlined, EllipsisOutlined, EditOutlined, DeleteOutlined,
@@ -23,13 +23,18 @@ const getInitials = (name = '') => name.slice(0, 2).toUpperCase()
 export default function Dashboard() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const { items: projects, loading } = useAppSelector((s) => s.projects)
+  const { items: projects, loading, pagination } = useAppSelector((s) => s.projects)
   const currentUser = useAppSelector(selectUser)
   const [modalOpen, setModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
   const [form] = Form.useForm()
 
-  useEffect(() => { dispatch(fetchProjects()) }, [dispatch])
+  useEffect(() => { dispatch(fetchProjects({ page: 0, size: 6 })) }, [dispatch])
+
+  const handlePageChange = (newPage) => {
+    // Ant Design Pagination is 1-indexed; Spring is 0-indexed
+    dispatch(fetchProjects({ page: newPage - 1, size: pagination.size }))
+  }
 
   const openCreate = () => {
     setEditTarget(null)
@@ -73,6 +78,7 @@ export default function Dashboard() {
   const isOwner = (p) => p.createdById === currentUser?.id
   const owned = projects.filter(isOwner).length
   const member = projects.length - owned
+  const totalProjects = pagination.totalElements
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -100,7 +106,7 @@ export default function Dashboard() {
             <div className="dashboard-stat">
               <div className="dashboard-stat-icon"><ProjectOutlined /></div>
               <div>
-                <div className="dashboard-stat-value">{projects.length}</div>
+                <div className="dashboard-stat-value">{totalProjects}</div>
                 <div className="dashboard-stat-label">Total projects</div>
               </div>
             </div>
@@ -141,7 +147,7 @@ export default function Dashboard() {
           <div>
             <Title level={5} className="dashboard-section-title">Your Projects</Title>
             <Text type="secondary" className="dashboard-section-sub">
-              {projects.length === 0 ? 'No projects yet' : `${projects.length} project${projects.length !== 1 ? 's' : ''} — click a card to view tasks`}
+              {totalProjects === 0 ? 'No projects yet' : `${totalProjects} project${totalProjects !== 1 ? 's' : ''} — click a card to view tasks`}
             </Text>
           </div>
           <Button type="text" icon={<PlusOutlined />} onClick={openCreate} className="dashboard-section-add">
@@ -239,6 +245,19 @@ export default function Dashboard() {
               </Card>
             </Col>
           </Row>
+
+          {/* Pagination — only shown when there is more than one page */}
+          {pagination.totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 24 }}>
+              <Pagination
+                current={pagination.page + 1}
+                pageSize={pagination.size}
+                total={pagination.totalElements}
+                onChange={handlePageChange}
+                showSizeChanger={false}
+              />
+            </div>
+          )}
         )}
       </div>
 

@@ -6,6 +6,7 @@ import com.taskmgmt.task.dto.ProjectDto;
 import com.taskmgmt.task.dto.ProjectMemberDto;
 import com.taskmgmt.task.service.ProjectService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -23,8 +24,11 @@ public class ProjectController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProjectDto>> list(Authentication auth) {
-        return ResponseEntity.ok(projectService.listByUser(userId(auth)));
+    public ResponseEntity<Page<ProjectDto>> list(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size,
+            Authentication auth) {
+        return ResponseEntity.ok(projectService.listByUser(userId(auth), page, size));
     }
 
     @GetMapping("/{id}")

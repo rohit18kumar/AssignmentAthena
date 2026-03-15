@@ -13,9 +13,9 @@
 import api from './axiosInstance'
 
 export const projectsApi = {
-  /** GET /api/projects  → Project[] */
-  async list() {
-    return api.get('/api/projects')
+  /** GET /api/projects?page=0&size=6  → Page<Project> */
+  async list(page = 0, size = 6) {
+    return api.get('/api/projects', { params: { page, size } })
   },
 
   /** POST /api/projects  → Project */
